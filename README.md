@@ -1,0 +1,56 @@
+# php-monero
+
+Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement, and the PHP a site needs around it.
+
+**In development, and not usable on a site yet.** So far there are only the RandomX engines behind one JavaScript interface. The consent dialog, the
+connection to a pool and the PHP are planned in [PLAN.md](PLAN.md).
+
+## Read this first
+
+- **Nothing mines without the visitor's agreement.** The finished package will load no engine before it, and will have no option to start by itself. The
+  engines here are building blocks without that dialog. Do not run them on a visitor's device without asking.
+- **It will be blocked.** Ad blockers, browsers and virus scanners block miners, and a site that has one may be listed as harmful. Nothing here tries to get
+  around that.
+- **It earns next to nothing.** 1,000 visitor-hours at 300 hashes a second earn about 0.31 USD (difficulty and price of 2026-12-29). The visitor's
+  electricity costs more.
+
+## Engines
+
+| Class | Source | Algorithms | WebAssembly memory a worker |
+|---|---|---|--:|
+| `BonanzaEngine` | [RandomX-bonanza](https://github.com/aa022/RandomX-bonanza) | `rx/0`, `rx/2` | 308 MiB |
+| `RandomXJsEngine` | [randomx.js](https://github.com/l1mey112/randomx.js) | `rx/0` | 256 MiB |
+
+`rx/0` is RandomX as Monero uses it. `rx/2` is RandomX v2, planned for Monero's next hard fork; it is computed correctly here, but by an interpreter
+that is several times slower. Both run in light mode, need no special headers, and work under a content security policy with `'wasm-unsafe-eval'`.
+
+```js
+// In a module worker: an engine blocks its thread while it computes.
+import { BonanzaEngine, EngineRegistry, fromHex, RandomXJsEngine, Target } from './js/src/index.js';
+
+const engines = new EngineRegistry(BonanzaEngine, RandomXJsEngine);
+const engine = engines.create('rx/0');
+await engine.start();
+engine.setKey(fromHex(job.seed_hash));
+const share = engine.search({ blob: fromHex(job.blob), nonceOffset: 39, target: new Target(job.target) }, 0, 100);
+// null, or { nonce, result, hash }
+```
+
+## Development
+
+```sh
+cd js
+npm ci
+npm test                 # reference hashes in Node
+npx playwright install chromium firefox webkit
+npm run test:browser     # the same in three browsers
+npm run bench            # speed on this machine, which should be idle
+npm run vendor:check     # the engine files are those of vendor/manifest.json
+scripts/build-engines.sh # builds the engines from pinned source; needs Emscripten 3.1.69 and bun
+```
+
+No test connects to a pool or uses a wallet.
+
+## Licence
+
+BSD-3-Clause, see [LICENSE](LICENSE). The engines keep their own licences, which lie beside them and are summed up in [NOTICE.md](NOTICE.md).

@@ -1,0 +1,14 @@
+# Built files: kept as they are, and out of diffs and language statistics.
+/js/vendor/**         -text -diff linguist-vendored
+
+# Kept out of the archives Composer installs.
+/.github              export-ignore
+/js/bench             export-ignore
+/js/scripts           export-ignore
+/js/test              export-ignore
+/js/package-lock.json export-ignore
+/js/playwright.config.js export-ignore
+/.gitattributes       export-ignore
+/.gitignore           export-ignore
+/PAYMENTS.md          export-ignore
+/PLAN.md              export-ignore
