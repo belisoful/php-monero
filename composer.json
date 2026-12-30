@@ -1,0 +1,68 @@
+{
+	"name": "belisoful/php-monero",
+	"type": "library",
+	"description": "Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement, and the tickets, messages, session and address checks a site needs around it.",
+	"keywords": [
+		"monero",
+		"randomx",
+		"mining",
+		"browser",
+		"webassembly",
+		"stratum",
+		"consent"
+	],
+	"homepage": "https://github.com/belisoful/php-monero",
+	"license": "BSD-3-Clause",
+	"authors": [
+		{
+			"name": "Brad Anderson",
+			"email": "belisoful@icloud.com",
+			"role": "Developer",
+			"homepage": "https://github.com/belisoful"
+		}
+	],
+	"require": {
+		"php-64bit": "^8.2"
+	},
+	"require-dev": {
+		"ext-gmp": "*",
+		"friendsofphp/php-cs-fixer": "3.95.27",
+		"phpstan/phpstan": "2.3.3",
+		"phpunit/phpunit": "^10.5"
+	},
+	"autoload": {
+		"psr-4": {
+			"Belisoful\\Monero\\": "src"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"Belisoful\\Monero\\Test\\Unit\\": "tests/unit"
+		}
+	},
+	"config": {
+		"sort-packages": true,
+		"platform": {
+			"php": "8.2"
+		}
+	},
+	"scripts": {
+		"lint": "find src tests -name '*.php' -print0 | xargs -0 -n1 -P4 php -d display_errors=stderr -l > /dev/null",
+		"fix": "vendor/bin/php-cs-fixer fix --using-cache=no",
+		"cs": "vendor/bin/php-cs-fixer fix --dry-run --using-cache=no --diff",
+		"stan": "vendor/bin/phpstan analyse --memory-limit=512M",
+		"unittest": "vendor/bin/phpunit --testsuite unit",
+		"coverage": "vendor/bin/phpunit --testsuite unit --coverage-text",
+		"fulltest": [
+			"@lint",
+			"@cs",
+			"@stan",
+			"@unittest"
+		]
+	},
+	"extra": {
+		"branch-alias": {
+			"dev-main": "0.1.x-dev"
+		}
+	}
+}

@@ -2,7 +2,7 @@
 
 Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement and sends its work to a
 pool, with the PHP a site needs around it. `belisoful/prado-monero` puts it into PRADO, `prado-stratum` or any other pool
-server receives the work. Written 2026-12-29. Phase 1 is done and phase 2 is written (section 8).
+server receives the work. Written 2026-12-29. Phases 1 to 3 are done (section 8).
 
 Accepting payments, the subject of the first version of this plan, is kept in [PAYMENTS.md](PAYMENTS.md) as a possible second part.
 Whether it stays is open (section 10).
@@ -62,7 +62,7 @@ without it earns nothing from that block on. **Neither engine is ready**, from t
 
 - Both engines, built from the pinned source with Emscripten 3.1.69, give the RandomX reference hashes in Node, Chromium 151 and WebKit 26.5: six for v1, and with
   `RandomX-bonanza` five for v2. Both agree on 60 further inputs in Node and 40 in the browsers. The v2 commitment matches the reference.
-- Firefox passes the same checks in CI on Linux. Firefox 162 also runs on the development Mac; older ones from Playwright did not start there. On CI's Linux machines the miner was very slow in Firefox, about half a hash a second in one test. The cause is not known; CI now prints the speed.
+- Firefox passes the same checks in CI on Linux. Firefox 162 also runs on the development Mac; older ones from Playwright did not start there. One CI run was very slow in Firefox, about half a hash a second, for a reason not known; the next measured 18.5 with one worker, against 28.4 in Chromium and 16.2 in WebKit.
 - **`RandomX-bonanza` computes v1 wrong in WebKit 27.2 on x86** (found in CI on Linux). On ARM the same version is right, as are its interpreter and `randomx.js`. The cause is not known.
   So `EngineRegistry.open()` checks each engine against three known hashes before it mines and passes over one that is wrong. That takes about a second for each worker.
 - No engine needs special headers. A content security policy with `'wasm-unsafe-eval'` is enough.
@@ -124,11 +124,11 @@ The PHP side enforces the same: the gateway accepts only a ticket issued after a
 | Class | Responsibility |
 |---|---|
 | `Browser\MinerConfig` | What the page is given: gateway URL, limits, texts, who receives the income and what share. Never a pool login or a wallet |
-| `Browser\Ticket`, `TicketSigner` | Short-lived HMAC ticket: site, limits, expiry, random id, and an optional random account reference that only the server can resolve. One connection each |
-| `Browser\Message` and one class per message | `hello`, `job`, `share`, `result`, `pause`, `error`; strict checks of type and length. `share` has an optional second hash for RandomX v2 |
+| `Browser\Ticket`, `TicketSigner`, `TicketLedgerInterface` | Short-lived HMAC ticket: the site's origin, expiry, longest connection, random id, and an optional random account reference that only the server can resolve. One connection each: the ledger remembers used ones, `MemoryTicketLedger` within one process |
+| `Browser\Message\Message` and one class per message | `hello`, `job`, `share`, `result`, `pause`, `error`; strict checks of type and length. `share` has an optional second hash for RandomX v2 |
 | `Browser\GatewaySession` | One browser's state, no I/O: bytes in, events out, as `php-stratum` does |
-| `Browser\ShareGuard` | Always refuses a malformed share, a nonce outside the browser's range, and too many shares. Unknown job, repeat and missed target are passed on by default and refused as an option. Every failed check and every reject by the pool counts for this browser at once; a share for the job just replaced does not |
-| `Browser\UpstreamInterface` | `submit()`, `onJob()`; implemented with `php-stratum` in `prado-monero` |
+| `Browser\ShareGuard`, `Limits` | Always refuses an unknown job (its nonce range cannot be told), a nonce outside the browser's range, and too many shares. Repeat and missed target are passed on by default and refused as an option. Every failed check and every reject by the pool counts for this browser at once, but too many shares do not, nor the first three late ones of each job. Allowed: 3, plus 2 % of the accepted. At most 8 shares wait for the pool, so no more false ones reach it before the first is found out. A malformed message ends the session |
+| `Browser\UpstreamInterface` | `join()`, `submit()`, `leave()`; implemented with `php-stratum` in `prado-monero` |
 | `Browser\HeaderPolicy` | The COOP, COEP and CSP headers a page needs |
 | `Address`, `Network`, `Crypto\Keccak256`, `Crypto\Base58` | Check the owner's address in the configuration. Shared with the payment part |
 
@@ -161,8 +161,8 @@ gateway and the miner page, so a listing does not take the main site with it. Th
 | Phase | Work | Done when |
 |---|---|---|
 | 1 (done 2026-12-29) | Both engines behind `Engine`, built in CI | the vectors pass in three browsers; speed and memory measured and written down, for v2 through the interpreter as well |
-| 2 (written 2026-12-29; Firefox open until CI runs it) | Consent, indicator, governor | every rule of section 4 has a browser test |
-| 3 | PHP: ticket, messages, session, guard, address | unit tests; no `Prado\` in `src` |
+| 2 (done 2026-12-29) | Consent, indicator, governor | every rule of section 4 has a browser test |
+| 3 (done 2026-12-29) | PHP: ticket, messages, session, guard, address | unit tests; no `Prado\` in `src` |
 | 4 | `GatewayClient` and a small test gateway | a page mines a share for the scripted pool |
 | 5 | README, plain PHP example, 0.1.0 | it works from an empty project |
 | R (proposed) | RPC layer: `RpcInterface`, `PathRpcInterface`, `CurlRpc`, digest login, `DaemonClient`, `WalletClient`, with `Address`, `Amount`, `Network` | recorded answers pass; on regtest, log in with MD5 and SHA-256 and make every call once |

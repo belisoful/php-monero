@@ -416,6 +416,18 @@ test.describe('7. where it is stopped, it stays stopped', () => {
 });
 
 test.describe('the work itself', () => {
+	test('the same work under a new id is not begun again', async ({ site }) => {
+		await site.offer.click();
+		await site.page.getByLabel('Load of each core').fill('100');
+		await site.agree.click();
+		await expect.poll(() => site.page.evaluate(() => page.shares.length), { timeout: 40_000 }).toBeGreaterThan(2);
+		await site.page.evaluate(() => page.source.job({ ...page.job, id: 'b' }));
+		await expect.poll(() => site.page.evaluate(() => page.shares.filter((share) => share.job === 'b').length), { timeout: 40_000 }).toBeGreaterThan(2);
+		const nonces = await site.page.evaluate(() => page.shares.map((share) => share.nonce));
+		await site.stop.click();
+		expect(new Set(nonces).size).toBe(nonces.length);
+	});
+
 	test('shares are right, in range and never twice, also with a new job', async ({ site }) => {
 		await site.offer.click();
 		await site.page.getByLabel('Load of each core').fill('100');

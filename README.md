@@ -2,8 +2,8 @@
 
 Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement, and the PHP a site needs around it.
 
-**In development, and not usable on a site yet.** So far there are the RandomX engines, the consent dialog, the indicator and the limits. The
-connection to a pool and the PHP are planned in [PLAN.md](PLAN.md).
+**In development, and not usable on a site yet.** So far there are the engines, the consent dialog and the limits in the browser, and the
+tickets, messages and sessions in PHP. The browser's side of the connection is planned in [PLAN.md](PLAN.md).
 
 ## Read this first
 
@@ -65,7 +65,74 @@ const share = engine.search({ blob: fromHex(job.blob), nonceOffset: 39, target: 
 // null, or { nonce, result, hash }
 ```
 
+## PHP
+
+PHP 8.2 or later, 64 bits, no other package. The classes do no input or output: they fit any framework and any WebSocket server.
+
+**On the page.** `MinerConfig` holds the options of `Miner`, and refuses a text with a wallet address in it. `HeaderPolicy` adds what the miner needs to the
+site's Content-Security-Policy.
+
+```php
+use Belisoful\Monero\Browser\{HeaderPolicy, MinerConfig, TicketSigner};
+
+$config = new MinerConfig(
+	site: 'Example Site',
+	recipients: ['Example Site' => 20, 'its miners' => 80],
+	gatewayUrl: 'wss://gateway.example.com/',
+	ticketUrl: '/miner-ticket',
+	maxThreads: 4,
+);
+header('Content-Security-Policy: ' . (new HeaderPolicy($config->gatewayUrl))->addTo("default-src 'self'"));
+echo '<script type="application/json" id="miner">', $config->toJson(), '</script>';
+```
+
+**After the visitor agreed**, the page asks for a ticket. It is valid for 60 seconds, for one connection and for this site. Answer only a POST request from your
+own page, and limit how many tickets one address gets.
+
+```php
+$signer = new TicketSigner($secret); // 32 random bytes or more, the same at the gateway
+echo $signer->issue('https://example.com', time());
+```
+
+**At the gateway**, a process of its own, each browser has a `GatewaySession`. Give it every text message, act on the events, and send what `takeOutput()` answers.
+
+```php
+use Belisoful\Monero\Browser\{Event, GatewaySession, MemoryTicketLedger, PauseReason};
+
+$ledger = new MemoryTicketLedger(); // one for all sessions
+$session = new GatewaySession($originHeader, $signer, $ledger, microtime(true));
+
+$act = function (array $events) use (&$act, $session, $upstream): void {
+	foreach ($events as $event) {
+		$browser = $session->getTicket()?->id ?? '';
+		match (true) {
+			$event instanceof Event\Admitted => $upstream->join($browser, fn ($job) => $job
+				? $session->sendJob($job)
+				: $session->pause(PauseReason::NoPool)) || $session->pause(PauseReason::Full),
+			$event instanceof Event\ShareReceived => $upstream->submit($browser, $event->share,
+				fn ($outcome) => $act($session->answer($event->number, $outcome))),
+			$event instanceof Event\Closed => $upstream->leave($browser), // then send the rest and close the connection
+			default => null,
+		};
+	}
+};
+$act($session->receive($message, microtime(true)));
+$act($session->tick(microtime(true))); // every second or so
+```
+
+`$upstream` is your `UpstreamInterface`, the side towards the pool. The pool's login and the wallet address exist only there.
+
+A browser with false shares is cut off before the pool drops the connection it shares with others. PHP cannot compute RandomX, so the pool's answers
+decide; `Limits` sets how many false shares are allowed.
+
+`Address::parse()` checks a Monero address: network, type and checksum.
+
 ## Development
+
+```sh
+composer install
+composer fulltest        # syntax, style, PHPStan and the unit tests, which need GMP
+```
 
 ```sh
 cd js

@@ -184,8 +184,11 @@ export class Miner extends EventTarget {
 	}
 
 	#take(job) {
+		// A pool that only changes the target sends the same work again. Begun from the start, its shares would be repeats.
+		if (!this.#job || ['algo', 'blob', 'seed', 'nonceStart', 'nonceEnd'].some((name) => job[name] !== this.#job[name])) {
+			this.#next = job.nonceStart;
+		}
 		this.#job = job;
-		this.#next = job.nonceStart;
 		this.#workers.forEach((worker) => worker.postMessage({ type: 'job', job }));
 		this.#arrange();
 	}
