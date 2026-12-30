@@ -6,11 +6,12 @@
 	"license": "BSD-3-Clause",
 	"type": "module",
 	"exports": {
-		".": "./src/index.js"
+		".": "./src/index.js",
+		"./miner": "./src/Miner.js"
 	},
 	"scripts": {
 		"test": "node --test test/node/*.test.js",
-		"test:browser": "playwright test",
+		"test:browser": "playwright test --grep-invert @timed && playwright test --grep @timed --workers=1",
 		"bench": "node bench/run.js",
 		"vendor:check": "node scripts/check-vendor.js"
 	},

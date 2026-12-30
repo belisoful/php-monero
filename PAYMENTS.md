@@ -84,12 +84,13 @@ a good address or accepts a mistyped one. It cannot leak a key.
 | `PaymentUri` | `monero:` URI: `tx_amount`, `recipient_name`, `tx_description`. Refuses repeated parameters, as the wallet does |
 | `Crypto\Keccak256`, `Crypto\Base58` | Internal |
 | **Rpc** | |
-| `Rpc\RpcInterface` | `call(string $method, array $params): array`. The one seam to the network |
+| `Rpc\RpcInterface` | `call(string $method, array $params): array`. The seam for JSON-RPC |
+| `Rpc\PathRpcInterface` | `post(string $path, array $params): array`, for the node's plain HTTP paths, which are not JSON-RPC. `CurlRpc` implements both |
 | `Rpc\CurlRpc` | The plain implementation: JSON-RPC 2.0 through cURL, digest login, timeouts, a size limit, no redirects |
 | `Rpc\DigestAuth` | Answers the digest challenge, MD5 or SHA-256, for HTTP clients that cannot |
 | `Rpc\Endpoint` | URL and credentials. The password is `#[\SensitiveParameter]` and hidden from dumps |
 | `Rpc\WalletClientInterface`, `WalletClient` | The methods below |
-| `Rpc\DaemonClientInterface`, `DaemonClient` | `getInfo()`, `getBlockHeaderByHeight()`, `getVersion()` |
+| `Rpc\DaemonClientInterface`, `DaemonClient` | `getInfo()`, `getBlockHeaderByHeight()`, `getVersion()`; read-only over plain paths: `getTransactions()` (`/get_transactions`: in a block, in the pool or unknown) and `areKeyImagesSpent()` (`/is_key_image_spent`) |
 | `Rpc\Transfer` | One incoming payment as the wallet reports it |
 | `Rpc\ProofResult` | Received amount, confirmations, in pool |
 | **Payment** | |

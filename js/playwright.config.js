@@ -3,7 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
 	testDir: 'test/browser',
 	timeout: 180_000,
-	workers: 1,
+	fullyParallel: true,
+	workers: process.env.CI ? 2 : 4,
 	forbidOnly: !!process.env.CI,
 	reporter: process.env.CI ? 'github' : 'list',
 	use: { baseURL: 'http://127.0.0.1:8791' },

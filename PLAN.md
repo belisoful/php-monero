@@ -2,7 +2,7 @@
 
 Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement and sends its work to a
 pool, with the PHP a site needs around it. `belisoful/prado-monero` puts it into PRADO, `prado-stratum` or any other pool
-server receives the work. Written 2026-12-29. Phase 1 is written; Firefox and CI are still to be run (section 3).
+server receives the work. Written 2026-12-29. Phase 1 is done and phase 2 is written (section 8).
 
 Accepting payments, the subject of the first version of this plan, is kept in [PAYMENTS.md](PAYMENTS.md) as a possible second part.
 Whether it stays is open (section 10).
@@ -62,9 +62,9 @@ without it earns nothing from that block on. **Neither engine is ready**, from t
 
 - Both engines, built from the pinned source with Emscripten 3.1.69, give the RandomX reference hashes in Node, Chromium 151 and WebKit 26.5: six for v1, and with
   `RandomX-bonanza` five for v2. Both agree on 60 further inputs in Node and 40 in the browsers. The v2 commitment matches the reference.
-- **Firefox is not checked.** Playwright's Firefox does not start on the development Mac (macOS 27.3), with or without our code. CI runs it on Linux.
+- Firefox passes the same checks in CI on Linux. Its speed is not measured: Playwright's Firefox does not start on the development Mac (macOS 27.3), with or without our code.
 - No engine needs special headers. A content security policy with `'wasm-unsafe-eval'` is enough.
-- The bytes of our builds differ from those the projects ship. What they compute does not, so the tests and not the hashes decide.
+- CI on Linux builds the same bytes as the Mac did. They differ from the files the projects ship, but compute the same.
 - `randomx.js` asks for `SharedArrayBuffer` when it is given a used cache for a new key, and fails on an ordinary page. The adapter makes a new cache each time.
 
 Speed in light mode on an Apple M1 Max with 10 cores. **Other programs kept all cores busy during both runs, so these are lower bounds**, and
@@ -95,11 +95,11 @@ Mining without agreement is what gave browser mining its name as malware. These 
 1. **Nothing starts by itself.** `start()` works only from a click on the package's own consent dialog. There is no autostart option, and no engine file
    is downloaded before it.
 2. **The dialog says** what runs, who receives the money (with `prado-stratum`: the site and its miners, with the configured share of each), how much processor and memory it takes, that it uses electricity, and that the site works without it.
-   Refusing is as easy as agreeing, and is remembered.
-3. **A visible indicator** with a stop button stays on screen for as long as it runs. The site can style it but not hide it; if it is removed or hidden, mining stops.
+   Refusing is as easy as agreeing, and is remembered for 180 days: until then only the visitor's own click brings the question back.
+3. **A visible indicator** with a stop button stays on screen for as long as it runs. The site can style it but not hide it; removed, mining stops at once; covered or hidden, it pauses within about two seconds and stops after five more.
 4. **Modest by default:** a quarter of the cores, at most 50 % load, light mode. The visitor can change it; the site can only lower the maximum.
-5. **It pauses** in a hidden tab, on battery where the browser tells, in data-saver mode, and it is off on phones.
-6. **Agreement lasts for the visit.** The next visit asks again.
+5. **It pauses** in a hidden tab, on battery where the browser tells (only Chromium does; the dialog says which it is), in data-saver mode, and it is off on phones.
+6. **Agreement ends with the page.** Another page of the site asks again. Carrying it over would mean that mining starts there without a click, which rule 1 forbids.
 7. **No disguise.** Files and connections keep honest names. Where a blocker or virus scanner stops it, it stays stopped, and the page says so. Nothing tries to get around it.
 
 The PHP side enforces the same: the gateway accepts only a ticket issued after agreement.
@@ -110,7 +110,7 @@ The PHP side enforces the same: the gateway accepts only a ticket issued after a
 
 | Module | Responsibility |
 |---|---|
-| `Miner` | Public API: `requestConsent()`, `stop()`, `setLimits()`, events `state`, `hashrate`, `share` |
+| `Miner` | Public API: `requestConsent()`, `stop()`, `lowerMaximum()`, events `state`, `hashrate`, `share`. There is no `start()` |
 | `ConsentDialog`, `Indicator` | Rules 1 to 3, in a shadow root; texts can be translated, the required facts cannot be left out |
 | `Governor` | Threads, load, the pauses of rule 5 |
 | `Engine`, `EngineRegistry`, `BonanzaEngine`, `RandomXJsEngine` | Name of the algorithm; start, set key, hash a job, stop |
@@ -158,11 +158,15 @@ gateway and the miner page, so a listing does not take the main site with it. Th
 
 | Phase | Work | Done when |
 |---|---|---|
-| 1 (written, Firefox and CI open) | Both engines behind `Engine`, built in CI | the vectors pass in three browsers; speed and memory measured and written down, for v2 through the interpreter as well |
-| 2 | Consent, indicator, governor | every rule of section 4 has a browser test |
+| 1 (done 2026-12-29) | Both engines behind `Engine`, built in CI | the vectors pass in three browsers; speed and memory measured and written down, for v2 through the interpreter as well |
+| 2 (written 2026-12-29; Firefox open until CI runs it) | Consent, indicator, governor | every rule of section 4 has a browser test |
 | 3 | PHP: ticket, messages, session, guard, address | unit tests; no `Prado\` in `src` |
 | 4 | `GatewayClient` and a small test gateway | a page mines a share for the scripted pool |
 | 5 | README, plain PHP example, 0.1.0 | it works from an empty project |
+| R (proposed) | RPC layer: `RpcInterface`, `PathRpcInterface`, `CurlRpc`, digest login, `DaemonClient`, `WalletClient`, with `Address`, `Amount`, `Network` | recorded answers pass; on regtest, log in with MD5 and SHA-256 and make every call once |
+
+Phase R depends on none of the others, nor on whether [PAYMENTS.md](PAYMENTS.md) is accepted. The payout package needs it for its phase 2, and `prado-stratum` for
+the network's figures. The maintainer has not started it yet. Its classes are described in PAYMENTS.md, section 4.
 
 ## 9. Risks
 
@@ -183,7 +187,7 @@ gateway and the miner page, so a listing does not take the main site with it. Th
 | 3 | Go on although 1,000 visitor-hours earn about 0.31 USD? | Yes, as a voluntary extra and not as income; phase 1 found nothing better |
 | 4 | Full mode | Leave it out of 0.1.0 |
 
-Decided: namespaces `Belisoful\Monero\` and `Belisoful\Prado\Monero\`; public repository, created 2026-12-29, nothing pushed yet; pool work goes through `prado-stratum` or another pool.
+Decided: namespaces `Belisoful\Monero\` and `Belisoful\Prado\Monero\`; public repository, created 2026-12-29, phase 1 pushed 2026-12-29; pool work goes through `prado-stratum` or another pool.
 
 ## 11. Sources
 

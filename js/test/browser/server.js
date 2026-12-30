@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html' };
 
+/** `server.paths` lists what was asked for; what matches `server.block` is refused. */
 export function serve(port = 0) {
 	const server = createServer((request, response) => {
+		server.paths.push(request.url);
 		const file = normalize(ROOT + decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
 		const type = TYPES[extname(file)];
-		if (!type || !file.startsWith(ROOT) || file.includes(`${sep}node_modules${sep}`) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
+		if (server.block?.test(request.url) || !type || !file.startsWith(ROOT) || file.includes(`${sep}node_modules${sep}`) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
 			response.writeHead(404).end();
 			return;
 		}
@@ -22,6 +24,7 @@ export function serve(port = 0) {
 		});
 		createReadStream(file).pipe(response);
 	});
+	server.paths = [];
 	return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
 }
 
