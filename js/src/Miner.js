@@ -12,11 +12,13 @@ const PORTION = 64;
  * Mines while the visitor of a page agrees to it. Asking is all a site can do; there is no way to start without the
  * visitor's click in the dialog. Agreement lasts until the visitor stops it or leaves the page.
  *
- * `connect` is called after agreement and gives the source of jobs, an `EventTarget` with `open()`, `close()` and
- * `submit(share)`. It sends `job` events, whose `detail` is `{ id, algo, blob, target, seed, nonceStart, nonceEnd }` (hex,
- * and a range of nonces whose end is not part of it), and `close` when it ends by itself.
+ * Work comes from the site's gateway (`GatewayClient`), or from another source that `connect` gives: an `EventTarget` with
+ * `open()`, `close()` and `submit(share)`. It is asked for after agreement. It sends `job` events, whose `detail` is
+ * `{ id, algo, blob, target, seed, nonceStart, nonceEnd }` (hex, and a range of nonces whose end is not part of it), and may
+ * send `pause` `{ reason }` until the next job, `result`, and `close` `{ reason }` when it ends by itself.
  *
- * Events, with `detail`: `state` `{ state, reason }`, `hashrate` `{ rate }`, `share` (what was sent to the source).
+ * Events, with `detail`: `state` `{ state, reason, cause }`, `hashrate` `{ rate }`, `share` (what was given to the source),
+ * `result` `{ nonce, outcome }`, what became of a share (src/Browser/ShareOutcome.php). `cause` says more about the reason `connection`; it is for the site's developer.
  * States: `idle`, `asking`, `starting`, `running`, `paused`, `failed`.
  */
 export class Miner extends EventTarget {
@@ -31,6 +33,8 @@ export class Miner extends EventTarget {
 	#abort;
 	#workers = new Set();
 	#job;
+	/** Why the source has no work now. */
+	#idle;
 	#next = 0;
 	#hashes = 0;
 
@@ -38,7 +42,9 @@ export class Miner extends EventTarget {
 	 * @param {object} options
 	 * @param {string} options.site name of the site, as visitors know it
 	 * @param {{name: string, percent: number}[]} options.recipients everyone who receives the money
-	 * @param {() => EventTarget} options.connect
+	 * @param {string} [options.gatewayUrl] the site's gateway, `wss://…`
+	 * @param {string} [options.ticketUrl] where the page gets its ticket for the gateway
+	 * @param {() => EventTarget} [options.connect] another source of jobs, in the place of these two
 	 * @param {boolean} [options.recorded] whether the work is recorded in the visitor's account
 	 * @param {string} [options.policyUrl] the site's privacy policy
 	 * @param {{threads?: number, load?: number}} [options.maximum] the most a visitor can choose
@@ -173,7 +179,12 @@ export class Miner extends EventTarget {
 			try {
 				const source = this.#source = this.#options.connect();
 				source.addEventListener('job', ({ detail }) => this.#take(detail), { signal });
-				source.addEventListener('close', () => this.#fail('connection'), { signal });
+				source.addEventListener('pause', ({ detail }) => {
+					this.#idle = detail.reason;
+					this.#arrange();
+				}, { signal });
+				source.addEventListener('result', ({ detail }) => this.dispatchEvent(new CustomEvent('result', { detail })), { signal });
+				source.addEventListener('close', ({ detail }) => this.#fail('connection', detail?.reason), { signal });
 				source.open();
 			} catch {
 				this.#fail('connection');
@@ -189,6 +200,7 @@ export class Miner extends EventTarget {
 			this.#next = job.nonceStart;
 		}
 		this.#job = job;
+		this.#idle = undefined;
 		this.#workers.forEach((worker) => worker.postMessage({ type: 'job', job }));
 		this.#arrange();
 	}
@@ -198,7 +210,7 @@ export class Miner extends EventTarget {
 		if (!this.#abort) {
 			return;
 		}
-		const [reason] = this.#governor.reasons;
+		const reason = this.#governor.reasons[0] ?? this.#idle;
 		const { threads, load } = this.#governor.limits;
 		if (!reason && this.#job) {
 			while (this.#workers.size < threads && this.#abort) {
@@ -269,18 +281,18 @@ export class Miner extends EventTarget {
 	}
 
 	/** Ends for good and says why. Nothing is tried again. */
-	#fail(reason) {
+	#fail(reason, cause) {
 		if (this.#abort) {
 			this.#end();
 			this.#indicator.update('failed', reason);
-			this.#become('failed', reason);
+			this.#become('failed', reason, cause);
 		}
 	}
 
 	#end() {
 		const source = this.#source;
 		this.#abort.abort();
-		this.#abort = this.#source = this.#job = undefined;
+		this.#abort = this.#source = this.#job = this.#idle = undefined;
 		this.#workers.forEach((worker) => worker.terminate());
 		this.#workers.clear();
 		this.#hashes = 0;
@@ -288,7 +300,7 @@ export class Miner extends EventTarget {
 		source?.close();
 	}
 
-	#become(state, reason) {
+	#become(state, reason, cause) {
 		if (state === this.#state && reason === this.#reason) {
 			return;
 		}
@@ -297,6 +309,6 @@ export class Miner extends EventTarget {
 		if (this.#abort) {
 			this.#indicator.update(state, reason);
 		}
-		this.dispatchEvent(new CustomEvent('state', { detail: { state, reason } }));
+		this.dispatchEvent(new CustomEvent('state', { detail: { state, reason, cause } }));
 	}
 }

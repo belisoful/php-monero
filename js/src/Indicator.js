@@ -5,6 +5,7 @@ const CHECK = 1000;
 const PATIENCE = 5000;
 const REASONS = {
 	hidden: 'reasonHidden', battery: 'reasonBattery', dataSaver: 'reasonDataSaver', indicator: 'reasonIndicator',
+	reconnecting: 'reasonReconnecting', 'no-pool': 'reasonNoPool', full: 'reasonFull',
 	worker: 'reasonWorker', connection: 'reasonConnection', algorithm: 'reasonAlgorithm', wrong: 'reasonWrong',
 };
 

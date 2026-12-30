@@ -1,4 +1,5 @@
 export { Miner } from './Miner.js';
+export { GatewayClient } from './GatewayClient.js';
 export { Engine } from './Engine.js';
 export { EngineRegistry } from './EngineRegistry.js';
 export { BonanzaEngine } from './engines/BonanzaEngine.js';

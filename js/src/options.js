@@ -1,10 +1,11 @@
+import { GatewayClient } from './GatewayClient.js';
 import { checkTexts } from './texts.js';
 
 const POSITIONS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
 
 /** Checks what a site gives the miner. Everything the visitor must be told is required. */
 export function checkOptions({
-	site, recipients, connect, recorded = false, policyUrl = null, position = POSITIONS[0], maximum = {}, texts = {},
+	site, recipients, gatewayUrl, ticketUrl, connect, recorded = false, policyUrl = null, position = POSITIONS[0], maximum = {}, texts = {},
 	lang = document.documentElement.lang || 'en',
 }) {
 	if (typeof site !== 'string' || site.trim() === '') {
@@ -14,6 +15,11 @@ export function checkOptions({
 		|| !recipients.every((one) => typeof one?.name === 'string' && one.name.trim() !== '' && one.percent > 0)
 		|| Math.abs(recipients.reduce((sum, one) => sum + one.percent, 0) - 100) > 0.001) {
 		throw new TypeError('Name everyone who receives the money, with percentages that add up to 100');
+	}
+	if (connect === undefined) {
+		connect = () => new GatewayClient({ gatewayUrl, ticketUrl });
+		// A wrong address is said now, and not after the visitor agreed.
+		connect();
 	}
 	if (typeof connect !== 'function') {
 		throw new TypeError('connect must be a function that gives a source of jobs');

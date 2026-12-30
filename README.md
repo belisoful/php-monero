@@ -2,8 +2,8 @@
 
 Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement, and the PHP a site needs around it.
 
-**In development, and not usable on a site yet.** So far there are the engines, the consent dialog and the limits in the browser, and the
-tickets, messages and sessions in PHP. The browser's side of the connection is planned in [PLAN.md](PLAN.md).
+**In development, and not released.** A page mines and hands in shares through a gateway to a scripted pool in the tests. The gateway for a real pool is
+the application's part (`UpstreamInterface`); one for PRADO is planned. The plan is in [PLAN.md](PLAN.md).
 
 ## Read this first
 
@@ -24,7 +24,8 @@ tickets, messages and sessions in PHP. The browser's side of the connection is p
 	const miner = new Miner({
 		site: 'Example Site',
 		recipients: [{ name: 'Example Site', percent: 20 }, { name: 'its miners', percent: 80 }],
-		connect: () => new MySource(), // where jobs come from; the package will bring its own
+		gatewayUrl: 'wss://gateway.example.com/',
+		ticketUrl: '/miner-ticket', // on the site itself
 		maximum: { threads: 4, load: 50 }, // optional: the most a visitor can choose
 		policyUrl: '/privacy', // optional
 	});
@@ -42,7 +43,11 @@ tickets, messages and sessions in PHP. The browser's side of the connection is p
 - If the browser or a blocker stops it, it says so and does not try again.
 - Each engine must compute three known hashes before it mines. One that computes wrong in this browser is passed over.
 
-`connect` gives an `EventTarget` with `open()`, `close()` and `submit(share)` that sends `job` events; `js/src/Miner.js` describes both.
+**The connection.** After agreement the page gets a ticket from `ticketUrl` with a POST request and connects to the gateway. If the first connection fails, it is
+not tried again. If a working one is lost, mining pauses and the page tries again with a new ticket, first after about 2 seconds, then more slowly, for about four
+minutes. When the gateway ends it on purpose, it stays ended. The `state` event says why in `reason`, and in `cause` for the developer.
+
+Another source of jobs can take the gateway's place: give `connect` instead of the two addresses. `js/src/Miner.js` describes it.
 
 ## Engines
 
@@ -86,6 +91,10 @@ header('Content-Security-Policy: ' . (new HeaderPolicy($config->gatewayUrl))->ad
 echo '<script type="application/json" id="miner">', $config->toJson(), '</script>';
 ```
 
+```js
+const miner = new Miner(JSON.parse(document.querySelector('#miner').textContent));
+```
+
 **After the visitor agreed**, the page asks for a ticket. It is valid for 60 seconds, for one connection and for this site. Answer only a POST request from your
 own page, and limit how many tickets one address gets.
 
@@ -120,6 +129,8 @@ $act($session->receive($message, microtime(true)));
 $act($session->tick(microtime(true))); // every second or so
 ```
 
+When a browser was told `Full`, call `join()` for it again once a place is free. Send WebSocket pings, so that a connection that is gone is noticed.
+
 `$upstream` is your `UpstreamInterface`, the side towards the pool. The pool's login and the wallet address exist only there.
 
 A browser with false shares is cut off before the pool drops the connection it shares with others. PHP cannot compute RandomX, so the pool's answers
@@ -134,12 +145,14 @@ composer install
 composer fulltest        # syntax, style, PHPStan and the unit tests, which need GMP
 ```
 
+`tests/gateway` holds a small site, gateway and pool that the browser tests start with `php`. They are for tests only.
+
 ```sh
 cd js
 npm ci
-npm test                 # reference hashes in Node
+npm test                 # reference hashes and the connection, in Node
 npx playwright install chromium firefox webkit
-npm run test:browser     # the same in three browsers
+npm run test:browser     # hashes, the consent rules and the whole chain, in three browsers
 npm run bench            # speed on this machine, which should be idle
 npm run vendor:check     # the engine files are those of vendor/manifest.json
 scripts/build-engines.sh # builds the engines from pinned source; needs Emscripten 3.1.69 and bun

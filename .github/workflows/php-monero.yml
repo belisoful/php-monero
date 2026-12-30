@@ -51,6 +51,13 @@ jobs:
       - name: The engine files are those of the manifest
         run: npm run vendor:check
       - run: npm test
+      # For the test gateway. The PHP needs no other package.
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer dump-autoload
+        working-directory: .
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
       # Told, not judged: the speed of this machine, also when a test failed.
@@ -92,5 +99,12 @@ jobs:
         run: git diff --stat -- vendor
       - run: npm ci
       - run: npm test
+      # For the test gateway. The PHP needs no other package.
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer dump-autoload
+        working-directory: .
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser

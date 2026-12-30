@@ -2,7 +2,7 @@
 
 Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement and sends its work to a
 pool, with the PHP a site needs around it. `belisoful/prado-monero` puts it into PRADO, `prado-stratum` or any other pool
-server receives the work. Written 2026-12-29. Phases 1 to 3 are done (section 8).
+server receives the work. Written 2026-12-29. Phases 1 to 4 are done (section 8).
 
 Accepting payments, the subject of the first version of this plan, is kept in [PAYMENTS.md](PAYMENTS.md) as a possible second part.
 Whether it stays is open (section 10).
@@ -117,7 +117,7 @@ The PHP side enforces the same: the gateway accepts only a ticket issued after a
 | `Governor` | Threads, load, the pauses of rule 5 |
 | `Engine`, `EngineRegistry`, `BonanzaEngine`, `RandomXJsEngine` | Name of the algorithm; start, set key, hash a job, stop |
 | `worker.js` | One thread: job in, share out |
-| `GatewayClient` | WebSocket with ticket, jobs, shares, reconnect with increasing delay |
+| `GatewayClient` | WebSocket with ticket, jobs, shares. A first connection that fails is not tried again (rule 7); a lost one is, with a new ticket and increasing delay, for about four minutes. What the gateway ends on purpose stays ended |
 
 **PHP** (`Belisoful\Monero\`, PHP 8.2, no dependencies)
 
@@ -153,7 +153,7 @@ gateway and the miner page, so a listing does not take the main site with it. Th
 - Engine: RandomX reference vectors in Node and in Chromium, Firefox and WebKit with Playwright.
 - Consent: no worker, engine download or connection before the click; hidden indicator stops the work; a refusal stays.
 - Protocol: recorded messages, random and cut-off input to `GatewaySession`.
-- Whole chain: page, gateway and a **scripted pool** on localhost with a very low target. Then `monerod --regtest` through `prado-stratum`, if that gets Monero support.
+- Whole chain (`js/test/browser/gateway.spec.js`): page, gateway and a **scripted pool** on localhost with a very low target. Then `monerod --regtest` through `prado-stratum`, if that gets Monero support.
 - No test connects to a public pool, and none uses a real wallet.
 
 ## 8. Order of work
@@ -163,7 +163,7 @@ gateway and the miner page, so a listing does not take the main site with it. Th
 | 1 (done 2026-12-29) | Both engines behind `Engine`, built in CI | the vectors pass in three browsers; speed and memory measured and written down, for v2 through the interpreter as well |
 | 2 (done 2026-12-29) | Consent, indicator, governor | every rule of section 4 has a browser test |
 | 3 (done 2026-12-29) | PHP: ticket, messages, session, guard, address | unit tests; no `Prado\` in `src` |
-| 4 | `GatewayClient` and a small test gateway | a page mines a share for the scripted pool |
+| 4 (done 2026-12-29) | `GatewayClient` and a small test gateway | a page mines a share for the scripted pool |
 | 5 | README, plain PHP example, 0.1.0 | it works from an empty project |
 | R (proposed) | RPC layer: `RpcInterface`, `PathRpcInterface`, `CurlRpc`, digest login, `DaemonClient`, `WalletClient`, with `Address`, `Amount`, `Network` | recorded answers pass; on regtest, log in with MD5 and SHA-256 and make every call once |
 
