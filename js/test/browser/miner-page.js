@@ -26,9 +26,9 @@ const page = globalThis.page = {
 	closed: 0,
 	shares: [],
 	states: [],
-	// One hash in four is a share.
+	// Nearly every hash is a share.
 	job: {
-		id: 'a', algo: 'rx/0', target: 'ffffff3f', nonceStart: 0x07000000, nonceEnd: 0x07010000,
+		id: 'a', algo: 'rx/0', target: 'ffffffff', nonceStart: 0x07000000, nonceEnd: 0x07010000,
 		seed: '74657374206b657920303031',
 		blob: '0b0b98bea7e805e0010a2126d287a2a0cc833d312cb786385a7c2f9de69d25537f584a9bc9977b00000000666fd8753bf61a8631f12984e3fd44f4014eca629276817b56f32e9b68bd82f416',
 	},

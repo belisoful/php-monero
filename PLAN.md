@@ -62,7 +62,9 @@ without it earns nothing from that block on. **Neither engine is ready**, from t
 
 - Both engines, built from the pinned source with Emscripten 3.1.69, give the RandomX reference hashes in Node, Chromium 151 and WebKit 26.5: six for v1, and with
   `RandomX-bonanza` five for v2. Both agree on 60 further inputs in Node and 40 in the browsers. The v2 commitment matches the reference.
-- Firefox passes the same checks in CI on Linux. Its speed is not measured: Playwright's Firefox does not start on the development Mac (macOS 27.3), with or without our code.
+- Firefox passes the same checks in CI on Linux. Firefox 162 also runs on the development Mac; older ones from Playwright did not start there. On CI's Linux machines the miner was very slow in Firefox, about half a hash a second in one test. The cause is not known; CI now prints the speed.
+- **`RandomX-bonanza` computes v1 wrong in WebKit 27.2 on x86** (found in CI on Linux). On ARM the same version is right, as are its interpreter and `randomx.js`. The cause is not known.
+  So `EngineRegistry.open()` checks each engine against three known hashes before it mines and passes over one that is wrong. That takes about a second for each worker.
 - No engine needs special headers. A content security policy with `'wasm-unsafe-eval'` is enough.
 - CI on Linux builds the same bytes as the Mac did. They differ from the files the projects ship, but compute the same.
 - `randomx.js` asks for `SharedArrayBuffer` when it is given a used cache for a new key, and fails on an ordinary page. The adapter makes a new cache each time.
@@ -176,7 +178,7 @@ the network's figures. The maintainer has not started it yet. Its classes are de
 | Hardly any income | Section 1, repeated in the README and in the dashboard |
 | Reputation of the site and of the other packages | Section 4; no wording that suggests hidden use |
 | Law: consent to use a visitor's device | Agreement before anything loads. Not legal advice; the README says to check |
-| Young engine by one author | Interface, second engine, pinned source |
+| Young engine by one author | Interface, second engine, pinned source, and a check in the visitor's browser: a new browser version has already broken it once |
 
 ## 10. Decisions
 

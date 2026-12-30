@@ -1,5 +1,5 @@
 // Runs the same checks in Node and in a browser's worker, so it uses nothing of either.
-import { BonanzaEngine, commitment, fromHex, RandomXJsEngine, Target, toHex } from '../src/index.js';
+import { BonanzaEngine, commitment, EngineRegistry, fromHex, RandomXJsEngine, Target, toHex } from '../src/index.js';
 import { COMMITMENT, VECTORS } from './vectors.js';
 
 const ENGINES = { [BonanzaEngine.id]: BonanzaEngine, [RandomXJsEngine.id]: RandomXJsEngine };
@@ -40,6 +40,15 @@ export async function vectors({ id, algorithm }) {
 	const compiled = engine.compiledPrograms;
 	engine.close();
 	return { checked, wrong, compiled };
+}
+
+/** The engine the registry chooses in this browser, and what it computes wrong. */
+export async function chosen({ algorithm }) {
+	const engine = await new EngineRegistry(BonanzaEngine, RandomXJsEngine).open(algorithm);
+	engine.setKey(fromHex(VECTORS[4].key));
+	const got = toHex(engine.hash(fromHex(VECTORS[4].input)));
+	engine.close();
+	return { id: engine.constructor.id, wrong: got === VECTORS[4].v1 ? [] : [got] };
 }
 
 /** Hashes both engines disagree on. */

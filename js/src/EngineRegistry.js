@@ -1,3 +1,5 @@
+import { computesRight } from './selfCheck.js';
+
 /** The engines a page may use, in order of preference. A job's `algo` decides which one computes it. */
 export class EngineRegistry {
 	#engines = [];
@@ -36,5 +38,28 @@ export class EngineRegistry {
 			throw new RangeError(`No engine computes ${algorithm}`);
 		}
 		return new engine(algorithm);
+	}
+
+	/**
+	 * Starts the preferred engine that computes right in this browser. One that computes wrong is passed over. One that
+	 * does not load is not: a blocker may have stopped it, and that is not got around.
+	 *
+	 * @param {string} algorithm
+	 * @returns {Promise<import('./Engine.js').Engine>} started, still without the key of a job
+	 */
+	async open(algorithm) {
+		const engines = this.find(algorithm);
+		if (!engines.length) {
+			throw Object.assign(new RangeError(`No engine computes ${algorithm}`), { reason: 'algorithm' });
+		}
+		for (const type of engines) {
+			const engine = new type(algorithm);
+			await engine.start();
+			if (computesRight(engine)) {
+				return engine;
+			}
+			engine.close();
+		}
+		throw Object.assign(new Error(`Every engine computes ${algorithm} wrong here`), { reason: 'wrong' });
 	}
 }

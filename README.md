@@ -40,6 +40,7 @@ connection to a pool and the PHP are planned in [PLAN.md](PLAN.md).
 - It pauses in a hidden tab, with data saver on, and on battery (only Chromium tells). It is not offered on phones and tablets.
 - Agreement ends with the page. The next page asks again.
 - If the browser or a blocker stops it, it says so and does not try again.
+- Each engine must compute three known hashes before it mines. One that computes wrong in this browser is passed over.
 
 `connect` gives an `EventTarget` with `open()`, `close()` and `submit(share)` that sends `job` events; `js/src/Miner.js` describes both.
 
@@ -58,8 +59,7 @@ that is several times slower. Both run in light mode, need no special headers, a
 import { BonanzaEngine, EngineRegistry, fromHex, RandomXJsEngine, Target } from './js/src/index.js';
 
 const engines = new EngineRegistry(BonanzaEngine, RandomXJsEngine);
-const engine = engines.create('rx/0');
-await engine.start();
+const engine = await engines.open('rx/0'); // the first that computes known hashes right in this browser
 engine.setKey(fromHex(job.seed_hash));
 const share = engine.search({ blob: fromHex(job.blob), nonceOffset: 39, target: new Target(job.target) }, 0, 100);
 // null, or { nonce, result, hash }

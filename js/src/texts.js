@@ -32,6 +32,7 @@ export const TEXTS = Object.freeze({
 	reasonIndicator: 'this notice was covered',
 	reasonWorker: 'the browser or a blocker did not let it run',
 	reasonConnection: 'the connection was closed',
+	reasonWrong: 'this browser computes wrong results',
 	reasonAlgorithm: 'this browser cannot compute what the pool asks for',
 });
 

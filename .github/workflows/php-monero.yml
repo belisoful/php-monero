@@ -31,6 +31,9 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
+      # Told, not judged: the speed of this machine, also when a test failed.
+      - if: always()
+        run: npm run bench -- --threads 1 --seconds 5
 
   # The same checks over engines built here from the pinned commits.
   built:

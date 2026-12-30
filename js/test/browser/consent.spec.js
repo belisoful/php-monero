@@ -266,26 +266,37 @@ test.describe('4. modest by default', () => {
 		expect(await site.state()).toBe('running');
 	});
 
-	// Compares speeds, so it runs with no other test beside it.
+	// Measures time and not hashes: on a busy machine a worker that rests gets more done in its time than one that never does.
 	test('the load is kept @timed', async ({ site }) => {
-		const rate = async (load) => {
+		await site.page.evaluate(() => {
+			page.pieces = [];
+			window.Worker = class extends Worker {
+				constructor(...args) {
+					super(...args);
+					this.addEventListener('message', ({ data }) => data.type === 'hashes' && page.pieces.push([performance.now(), data.spent]));
+				}
+			};
+		});
+		// The part of the time the worker worked, over at least eight pieces and three seconds.
+		const share = async (load) => {
 			await site.page.getByLabel('Load of each core').fill(String(load));
-			await site.page.waitForTimeout(2500);
-			return site.page.evaluate(() => new Promise((resolve) => {
-				const rates = [];
-				page.miner.addEventListener('hashrate', ({ detail }) => rates.push(detail.rate) === 3 && resolve((rates[1] + rates[2]) / 2));
-			}));
+			await site.page.waitForTimeout(1500);
+			await site.page.evaluate(() => { page.pieces = []; });
+			await site.page.waitForFunction(() => page.pieces.length > 8 && page.pieces.at(-1)[0] - page.pieces[0][0] > 3000, null, { timeout: 60000 });
+			return site.page.evaluate(() => page.pieces.slice(1).reduce((sum, [, spent]) => sum + spent, 0) / (page.pieces.at(-1)[0] - page.pieces[0][0]));
 		};
 		await site.offer.click();
 		await site.page.getByLabel('Processor cores').fill('1');
 		await site.agree.click();
 		await site.is('running');
 		await site.page.getByText('Settings').click();
-		const full = await rate(100);
-		const quarter = await rate(25);
-		expect(quarter / full).toBeGreaterThan(0.1);
-		expect(quarter / full).toBeLessThan(0.45);
+		const full = await share(100);
+		const quarter = await share(25);
+		expect(quarter).toBeGreaterThan(0.08);
+		expect(quarter).toBeLessThan(0.33);
+		expect(full).toBeGreaterThan(quarter * 1.8);
 	});
+
 });
 
 test.describe('5. it pauses', () => {

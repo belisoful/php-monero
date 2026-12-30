@@ -40,12 +40,7 @@ async function prepare() {
 	if (engine?.algorithm !== wants.algo) {
 		engine?.close();
 		engine = key = undefined;
-		if (!engines.find(wants.algo).length) {
-			throw Object.assign(new Error(`No engine computes ${wants.algo}`), { reason: 'algorithm' });
-		}
-		const fresh = engines.create(wants.algo);
-		await fresh.start();
-		engine = fresh;
+		engine = await engines.open(wants.algo);
 	}
 	if (key !== wants.seed) {
 		engine.setKey(fromHex(wants.seed));
@@ -99,6 +94,6 @@ function piece() {
 	if (portion.next >= portion.end) {
 		portion = undefined;
 	}
-	self.postMessage({ type: 'hashes', count });
+	self.postMessage({ type: 'hashes', count, spent });
 	return spent;
 }
