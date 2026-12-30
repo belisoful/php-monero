@@ -2,7 +2,7 @@
 
 Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement and sends its work to a
 pool, with the PHP a site needs around it. `belisoful/prado-monero` puts it into PRADO, `prado-stratum` or any other pool
-server receives the work. Written 2026-12-29. Phases 1 to 4 are done (section 8).
+server receives the work. Written 2026-12-29. Phases 1 to 4 are done, and phase 5 but for the release (section 8).
 
 Accepting payments, the subject of the first version of this plan, is kept in [PAYMENTS.md](PAYMENTS.md) as a possible second part.
 Whether it stays is open (section 10).
@@ -154,6 +154,7 @@ gateway and the miner page, so a listing does not take the main site with it. Th
 - Consent: no worker, engine download or connection before the click; hidden indicator stops the work; a refusal stays.
 - Protocol: recorded messages, random and cut-off input to `GatewaySession`.
 - Whole chain (`js/test/browser/gateway.spec.js`): page, gateway and a **scripted pool** on localhost with a very low target. Then `monerod --regtest` through `prado-stratum`, if that gets Monero support.
+- Example (`js/test/browser/example.spec.js`): the steps of its README in an empty directory, then the same with a pool made with `php-stratum`.
 - No test connects to a public pool, and none uses a real wallet.
 
 ## 8. Order of work
@@ -164,7 +165,7 @@ gateway and the miner page, so a listing does not take the main site with it. Th
 | 2 (done 2026-12-29) | Consent, indicator, governor | every rule of section 4 has a browser test |
 | 3 (done 2026-12-29) | PHP: ticket, messages, session, guard, address | unit tests; no `Prado\` in `src` |
 | 4 (done 2026-12-29) | `GatewayClient` and a small test gateway | a page mines a share for the scripted pool |
-| 5 | README, plain PHP example, 0.1.0 | it works from an empty project |
+| 5 (example done 2026-12-30) | README, plain PHP example, 0.1.0 | it works from an empty project. The release waits until a real pool program has accepted shares, on regtest |
 | R (proposed) | RPC layer: `RpcInterface`, `PathRpcInterface`, `CurlRpc`, digest login, `DaemonClient`, `WalletClient`, with `Address`, `Amount`, `Network` | recorded answers pass; on regtest, log in with MD5 and SHA-256 and make every call once |
 
 Phase R depends on none of the others, nor on whether [PAYMENTS.md](PAYMENTS.md) is accepted. The payout package needs it for its phase 2, and `prado-stratum` for

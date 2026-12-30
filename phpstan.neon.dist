@@ -5,3 +5,8 @@ parameters:
     level: 8
     paths:
         - src
+        - examples/plain-php/gateway
+        - tests/gateway/ScriptedPool.php
+    excludePaths:
+        # Needs php-stratum, which is not published yet.
+        - examples/plain-php/gateway/StratumPool.php

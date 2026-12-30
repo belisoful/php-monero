@@ -8,10 +8,10 @@ use Belisoful\Monero\Browser\Message\Job;
 use Belisoful\Monero\Browser\Message\Share;
 use Belisoful\Monero\Browser\ShareOutcome;
 use Belisoful\Monero\Browser\Target;
-use Belisoful\Monero\Browser\UpstreamInterface;
+use Belisoful\Monero\Example\PoolInterface;
 
 /** A pool in memory, with work of its own. It takes the stated result as true; the test computes the hashes again. */
-final class ScriptedPool implements UpstreamInterface
+final class ScriptedPool implements PoolInterface
 {
 	private const SEED = '746573742d6b65792d6f662d7068702d6d6f6e65726f2d746573742d67617465';
 
@@ -24,13 +24,22 @@ final class ScriptedPool implements UpstreamInterface
 	/** @var list<array{share: array<string, mixed>, blob: string, seed: string, outcome: string}> */
 	public array $shares = [];
 
-	public bool $hasWork = true;
+	private bool $hasWork = true;
 
 	public bool $rejects = false;
 
 	private int $number = 1;
 
 	public function __construct(public int $places = 2)
+	{
+	}
+
+	public function getStream(): mixed
+	{
+		return null;
+	}
+
+	public function step(float $now): void
 	{
 	}
 
@@ -64,9 +73,10 @@ final class ScriptedPool implements UpstreamInterface
 	}
 
 	/** Gives everyone new work, or says that there is none. */
-	public function announce(bool $isNew = true): void
+	public function announce(bool $hasWork = true): void
 	{
-		$this->number += (int) $isNew;
+		$this->hasWork = $hasWork;
+		$this->number += (int) $hasWork;
 		foreach ($this->browsers as [$place, $onJob]) {
 			$onJob($this->jobFor($place));
 		}

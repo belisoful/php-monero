@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- `examples/plain-php`: a page, a ticket and a gateway without a framework, with invented work or a pool.
 - `GatewayClient`: the miner's connection to the site's gateway. `Miner` takes `gatewayUrl` and `ticketUrl`, as `MinerConfig` gives them, sends `result`
   events, and pauses while the connection is lost or there is no work.
 - PHP: `TicketSigner` and `Ticket`, `GatewaySession` with `ShareGuard` and `Limits`, the messages between browser and gateway, `MinerConfig`,

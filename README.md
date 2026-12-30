@@ -2,8 +2,11 @@
 
 Monero in the browser for PHP sites: JavaScript that mines with the visitor's agreement, and the PHP a site needs around it.
 
-**In development, and not released.** A page mines and hands in shares through a gateway to a scripted pool in the tests. The gateway for a real pool is
-the application's part (`UpstreamInterface`); one for PRADO is planned. The plan is in [PLAN.md](PLAN.md).
+**In development, and not released.** In the tests a page mines for a pool that was written for them. No real pool has been tried yet. The plan is in
+[PLAN.md](PLAN.md).
+
+**To try it**, follow [examples/plain-php](examples/plain-php/README.md): a page, a ticket and a gateway in plain PHP, from an empty directory, with invented work
+or with a pool. A package for PRADO is planned.
 
 ## Read this first
 
@@ -11,15 +14,17 @@ the application's part (`UpstreamInterface`); one for PRADO is planned. The plan
   engines below it are building blocks without a dialog. Do not run them on a visitor's device without asking.
 - **It will be blocked.** Ad blockers, browsers and virus scanners block miners, and a site that has one may be listed as harmful. Nothing here tries to get
   around that.
+- **Use a separate host name** for the miner's page and the gateway, so that a listing does not take the main site with it.
 - **It earns next to nothing.** 1,000 visitor-hours at 300 hashes a second earn about 0.31 USD (difficulty and price of 2026-12-29). The visitor's
   electricity costs more.
+- **Ask what the law requires** where you and your visitors are. This is not legal advice.
 
 ## The miner
 
 ```html
 <button id="support" type="button">Support this site</button>
 <script type="module">
-	import { Miner } from './js/src/Miner.js';
+	import { Miner } from '/miner/src/Miner.js'; // a copy of this package's js directory
 
 	const miner = new Miner({
 		site: 'Example Site',
@@ -129,7 +134,7 @@ $act($session->receive($message, microtime(true)));
 $act($session->tick(microtime(true))); // every second or so
 ```
 
-When a browser was told `Full`, call `join()` for it again once a place is free. Send WebSocket pings, so that a connection that is gone is noticed.
+[examples/plain-php/gateway](examples/plain-php/gateway) has the rest: the loop, the WebSocket and a pool. When a browser was told `Full`, call `join()` for it again once a place is free. Send WebSocket pings, so that a connection that is gone is noticed.
 
 `$upstream` is your `UpstreamInterface`, the side towards the pool. The pool's login and the wallet address exist only there.
 
@@ -145,7 +150,8 @@ composer install
 composer fulltest        # syntax, style, PHPStan and the unit tests, which need GMP
 ```
 
-`tests/gateway` holds a small site, gateway and pool that the browser tests start with `php`. They are for tests only.
+The browser tests start `php`, for the example and for the small site and pool in `tests/`. The one for a pool also needs `php-stratum` beside this directory,
+or its path in `PHP_STRATUM`, and is skipped without.
 
 ```sh
 cd js

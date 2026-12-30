@@ -1,48 +1,29 @@
 // The whole chain: a page, the site and the gateway in PHP, and a scripted pool. Needs `php` and `composer install`.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer } from 'node:net';
-import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { expect, test as base } from '@playwright/test';
+import { Controlled, freePort, hashAgain } from './processes.js';
 
 const file = (name) => fileURLToPath(new URL(`../../../tests/gateway/${name}`, import.meta.url));
-
-async function freePort() {
-	const server = createServer().listen(0, '127.0.0.1');
-	await once(server, 'listening');
-	const { port } = server.address();
-	server.close();
-	await once(server, 'close');
-	return port;
-}
 
 class Gateway {
 	#env = { ...process.env, MONERO_TEST_SECRET: randomBytes(32).toString('hex') };
 	#site;
 	#process;
-	#lines;
 
 	async start(port = 0) {
-		this.#process = spawn('php', [file('gateway.php'), String(port)], { env: this.#env, stdio: ['pipe', 'pipe', 'inherit'] });
-		this.#lines = createInterface({ input: this.#process.stdout })[Symbol.asyncIterator]();
-		this.port = JSON.parse((await this.#lines.next()).value).port;
+		this.#process = new Controlled('php', [file('gateway.php'), String(port)], { env: this.#env });
+		this.port = (await this.#process.read()).port;
 	}
 
 	/** Gives a command, and answers with what the gateway has seen. */
-	async tell(command = 'look') {
-		this.#process.stdin.write(`${command}\n`);
-		return JSON.parse((await this.#lines.next()).value);
+	tell(command = 'look') {
+		return this.#process.tell(command);
 	}
 
 	async kill() {
-		if (!this.#process || this.#process.exitCode !== null || this.#process.signalCode) {
-			return;
-		}
-		const exited = once(this.#process, 'exit');
-		this.#process.kill('SIGKILL');
-		await exited;
+		await this.#process?.kill();
 	}
 
 	async startSite() {
@@ -106,17 +87,7 @@ test('a page mines shares for the pool', async ({ page, gateway }) => {
 	expect(new Set(shares.map((one) => one.share.job))).toEqual(new Set(['job1', 'job2']));
 	expect(new Set(shares.map((one) => one.outcome))).toEqual(new Set(['accepted']));
 	// Hashed again by the other engine.
-	const again = await page.evaluate(async (all) => {
-		const { fromHex, RandomXJsEngine, toHex } = await import('/js/src/index.js');
-		const engine = new RandomXJsEngine('rx/0');
-		await engine.start();
-		engine.setKey(fromHex(all[0].seed));
-		return all.map(({ blob, share }) => {
-			const input = fromHex(blob);
-			new DataView(input.buffer).setUint32(39, share.nonce, true);
-			return toHex(engine.hash(input));
-		});
-	}, shares);
+	const again = await hashAgain(page, '/js/src/index.js', shares.map(({ blob, seed, share }) => ({ blob, seed, nonce: share.nonce })));
 	expect(again).toEqual(shares.map((one) => one.share.hash));
 });
 
